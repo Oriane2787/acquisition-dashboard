@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Acquisition Dashboard — Ads by 20X</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f5f5f3; color: #1a1a1a; font-size: 14px; }
+.header { background: #fff; border-bottom: 1px solid #e5e5e5; padding: 16px 24px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 10; }
+.header h1 { font-size: 16px; font-weight: 600; }
+.header-right { display: flex; align-items: center; gap: 12px; }
+.status-pill { font-size: 12px; padding: 4px 10px; border-radius: 20px; display: flex; align-items: center; gap: 6px; font-weight: 500; }
+.status-pill.paused { background: #fef3c7; color: #92400e; }
+.status-pill.live { background: #d1fae5; color: #065f46; }
+.status-dot { width: 7px; height: 7px; border-radius: 50%; }
+.paused .status-dot { background: #d97706; }
+.live .status-dot { background: #059669; animation: pulse 2s infinite; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+.btn { font-size: 12px; padding: 6px 14px; border-radius: 8px; border: 1px solid #d1d1d1; background: #fff; cursor: pointer; color: #444; font-weight: 500; }
+.btn:hover { background: #f5f5f5; }
+.btn.primary { background: #1a1a1a; color: #fff; border-color: #1a1a1a; }
+main { max-width: 1200px; margin: 0 auto; padding: 24px 20px; }
+.metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 20px; }
+.metric-card { background: #fff; border-radius: 12px; padding: 18px 20px; border: 1px solid #ebebeb; }
+.metric-label { font-size: 12px; color: #888; font-weight: 500; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.5px; }
+.metric-value { font-size: 32px; font-weight: 700; color: #1a1a1a; letter-spacing: -1px; margin-bottom: 4px; }
+.metric-sub { font-size: 12px; color: #888; }
+.metric-sub.up { color: #059669; }
+.charts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+.card { background: #fff; border-radius: 12px; padding: 20px; border: 1px solid #ebebeb; }
+.card-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+.card-title { font-size: 13px; font-weight: 600; color: #555; text-transform: uppercase; letter-spacing: 0.5px; }
+.legend { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; }
+.legend-item { display: flex; align-items: center; gap: 5px; font-size: 12px; color: #666; }
+.legend-sq { width: 10px; height: 10px; border-radius: 2px; }
+.pipeline-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.pipeline-label { width: 90px; font-size: 13px; color: #555; flex-shrink: 0; }
+.pipeline-bar-bg { flex: 1; background: #f0f0f0; border-radius: 4px; height: 8px; overflow: hidden; }
+.pipeline-bar { height: 8px; border-radius: 4px; transition: width 1s ease; }
+.pipeline-num { width: 36px; text-align: right; font-size: 13px; font-weight: 600; }
+.pipeline-pct { width: 36px; text-align: right; font-size: 11px; color: #aaa; }
+.niche-row { display: flex; align-items: center; justify-content: space-between; padding: 9px 0; border-bottom: 1px solid #f0f0f0; }
+.niche-row:last-child { border-bottom: none; }
+.niche-dot { width: 8px; height: 8px; border-radius: 50%; }
+.niche-name { font-size: 13px; color: #333; display: flex; align-items: center; gap: 8px; }
+.niche-count { font-size: 13px; font-weight: 600; }
+.niche-rate { font-size: 12px; color: #059669; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { text-align: left; font-size: 11px; font-weight: 600; color: #888; text-transform: uppercase; letter-spacing: 0.5px; padding: 8px 12px; border-bottom: 1px solid #ebebeb; }
+td { padding: 10px 12px; border-bottom: 1px solid #f5f5f5; color: #333; }
+tr:last-child td { border-bottom: none; }
+.tag { font-size: 11px; padding: 3px 9px; border-radius: 20px; font-weight: 500; display: inline-block; }
+.tag.interested { background: #d1fae5; color: #065f46; }
+.tag.voicemail { background: #fef3c7; color: #92400e; }
+.tag.maybe { background: #dbeafe; color: #1e40af; }
+.tag.not-interested { background: #fee2e2; color: #991b1b; }
+.tag.pending { background: #f3f4f6; color: #6b7280; }
+.empty-state { text-align: center; padding: 40px; color: #aaa; font-size: 13px; }
+.full-width { grid-column: 1 / -1; }
+.section-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 20px; padding-top: 20px; border-top: 1px solid #ebebeb; }
+.time-btn { font-size: 11px; padding: 4px 10px; border-radius: 6px; border: 1px solid #e5e5e5; background: #fff; cursor: pointer; color: #666; }
+.time-btn.active { background: #1a1a1a; color: #fff; border-color: #1a1a1a; }
+@media (max-width: 768px) { .metrics { grid-template-columns: repeat(2, 1fr); } .charts-grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="header">
+  <div style="display:flex;align-items:center;gap:12px;">
+    <div style="width:28px;height:28px;background:#1a1a1a;border-radius:8px;display:flex;align-items:center;justify-content:center;">
+      <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><rect x="1" y="7" width="3" height="6" rx="1" fill="#fff"/><rect x="5.5" y="4" width="3" height="9" rx="1" fill="#fff"/><rect x="10" y="1" width="3" height="12" rx="1" fill="#fff"/></svg>
+    </div>
+    <h1>Acquisition Dashboard</h1>
+    <span style="font-size:12px;color:#aaa;">Ads by 20X</span>
+  </div>
+  <div class="header-right">
+    <div class="status-pill paused" id="status-pill"><span class="status-dot"></span><span id="status-text">System paused</span></div>
+    <button class="btn" onclick="loadSampleData()">Preview data</button>
+    <button class="btn primary" id="go-live-btn" onclick="toggleSystem()">Go live</button>
+  </div>
+</div>
+<main>
+  <div class="metrics">
+    <div class="metric-card"><div class="metric-label">Leads sourced</div><div class="metric-value" id="m-sourced">0</div><div class="metric-sub" id="m-sourced-sub">awaiting first run</div></div>
+    <div class="metric-card"><div class="metric-label">Calls made</div><div class="metric-value" id="m-calls">0</div><div class="metric-sub">from (754) 253-8590</div></div>
+    <div class="metric-card"><div class="metric-label">Interested</div><div class="metric-value" id="m-interested">0</div><div class="metric-sub up" id="m-rate">— connect rate</div></div>
+    <div class="metric-card"><div class="metric-label">Calls booked</div><div class="metric-value" id="m-booked">0</div><div class="metric-sub up" id="m-close">— close rate</div></div>
+  </div>
+  <div class="charts-grid">
+    <div class="card">
+      <div class="card-header"><span class="card-title">Call outcomes</span></div>
+      <div class="legend">
+        <span class="legend-item"><span class="legend-sq" style="background:#059669;"></span>Interested</span>
+        <span class="legend-item"><span class="legend-sq" style="background:#d97706;"></span>Voicemail</span>
+        <span class="legend-item"><span class="legend-sq" style="background:#2563eb;"></span>Maybe</span>
+        <span class="legend-item"><span class="legend-sq" style="background:#dc2626;"></span>Not interested</span>
+      </div>
+      <div style="position:relative;height:200px;"><canvas id="outcomeChart" role="img" aria-label="Call outcomes doughnut chart">No data yet.</canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-header"><span class="card-title">Pipeline funnel</span></div>
+      <div style="margin-top:8px;">
+        <div class="pipeline-row"><span class="pipeline-label">Sourced</span><div class="pipeline-bar-bg"><div class="pipeline-bar" id="bar-sourced" style="width:100%;background:#d1d5db;"></div></div><span class="pipeline-num" id="cnt-sourced">0</span><span class="pipeline-pct">100%</span></div>
+        <div class="pipeline-row"><span class="pipeline-label">Called</span><div class="pipeline-bar-bg"><div class="pipeline-bar" id="bar-called" style="width:0%;background:#93c5fd;"></div></div><span class="pipeline-num" id="cnt-called">0</span><span class="pipeline-pct" id="pct-called">—</span></div>
+        <div class="pipeline-row"><span class="pipeline-label">Reached</span><div class="pipeline-bar-bg"><div class="pipeline-bar" id="bar-reached" style="width:0%;background:#6ee7b7;"></div></div><span class="pipeline-num" id="cnt-reached">0</span><span class="pipeline-pct" id="pct-reached">—</span></div>
+        <div class="pipeline-row"><span class="pipeline-label">Interested</span><div class="pipeline-bar-bg"><div class="pipeline-bar" id="bar-interested" style="width:0%;background:#34d399;"></div></div><span class="pipeline-num" id="cnt-interested">0</span><span class="pipeline-pct" id="pct-interested">—</span></div>
+        <div class="pipeline-row"><span class="pipeline-label">Booked</span><div class="pipeline-bar-bg"><div class="pipeline-bar" id="bar-booked" style="width:0%;background:#059669;"></div></div><span class="pipeline-num" id="cnt-booked">0</span><span class="pipeline-pct" id="pct-booked">—</span></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header"><span class="card-title">Calls over time</span></div>
+      <div style="position:relative;height:200px;"><canvas id="timeChart" role="img" aria-label="Daily calls line chart">No data yet.</canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-header"><span class="card-title">By niche</span></div>
+      <div id="niche-list">
+        <div class="niche-row"><span class="niche-name"><span class="niche-dot" style="background:#8b5cf6;"></span>Med Spas</span><span class="niche-count" id="n0">0</span><span class="niche-rate" id="r0">—</span></div>
+        <div class="niche-row"><span class="niche-name"><span class="niche-dot" style="background:#2563eb;"></span>Dental</span><span class="niche-count" id="n1">0</span><span class="niche-rate" id="r1">—</span></div>
+        <div class="niche-row"><span class="niche-name"><span class="niche-dot" style="background:#059669;"></span>HVAC / Plumbing</span><span class="niche-count" id="n2">0</span><span class="niche-rate" id="r2">—</span></div>
+        <div class="niche-row"><span class="niche-name"><span class="niche-dot" style="background:#d97706;"></span>Aesthetic clinics</span><span class="niche-count" id="n3">0</span><span class="niche-rate" id="r3">—</span></div>
+        <div class="niche-row"><span class="niche-name"><span class="niche-dot" style="background:#dc2626;"></span>Roofing</span><span class="niche-count" id="n4">0</span><span class="niche-rate" id="r4">—</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="card full-width">
+    <div class="card-header"><span class="card-title">Recent leads</span><select onchange="filterTable(this.value)" style="font-size:12px;padding:4px 8px;border-radius:6px;border:1px solid #e5e5e5;color:#555;"><option value="all">All</option><option value="interested">Interested</option><option value="voicemail">Voicemail</option><option value="maybe">Maybe</option><option value="not-interested">Not interested</option></select></div>
+    <div id="table-wrap"><div class="empty-state"><div style="font-size:32px;margin-bottom:8px;">📊</div><div>No leads yet — system is paused</div></div></div>
+  </div>
+  <div class="section-actions">
+    <button class="btn" onclick="window.open('https://oriane.app.n8n.cloud','_blank')">Open n8n ↗</button>
+    <button class="btn" onclick="window.open('https://app.gohighlevel.com','_blank')">Open GHL ↗</button>
+    <button class="btn" onclick="window.open('https://app.bland.ai','_blank')">Open Bland.ai ↗</button>
+  </div>
+</main>
+<script>
+let outcomeChart=null,timeChart=null,systemLive=false,allLeads=[];
+function initCharts(d){
+  if(outcomeChart)outcomeChart.destroy();
+  if(timeChart)timeChart.destroy();
+  const od=d||{interested:0,voicemail:0,maybe:0,no:0};
+  const total=od.interested+od.voicemail+od.maybe+od.no;
+  outcomeChart=new Chart(document.getElementById('outcomeChart'),{type:'doughnut',data:{labels:['Interested','Voicemail','Maybe','Not interested'],datasets:[{data:total>0?[od.interested,od.voicemail,od.maybe,od.no]:[1,1,1,1],backgroundColor:total>0?['#059669','#d97706','#2563eb','#dc2626']:['#e5e7eb','#e5e7eb','#e5e7eb','#e5e7eb'],borderWidth:0}]},options:{responsive:true,maintainAspectRatio:false,cutout:'68%',plugins:{legend:{display:false},tooltip:{enabled:total>0}}}});
+  const td=d?d.timeline:{labels:['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],calls:[0,0,0,0,0,0,0],interested:[0,0,0,0,0,0,0]};
+  timeChart=new Chart(document.getElementById('timeChart'),{type:'line',data:{labels:td.labels,datasets:[{label:'Calls',data:td.calls,borderColor:'#2563eb',backgroundColor:'rgba(37,99,235,0.06)',fill:true,tension:0.3,pointRadius:4,pointBackgroundColor:'#2563eb',pointBorderColor:'#fff',pointBorderWidth:2},{label:'Interested',data:td.interested,borderColor:'#059669',backgroundColor:'rgba(5,150,105,0.04)',fill:true,tension:0.3,pointRadius:3,pointBackgroundColor:'#059669',pointBorderColor:'#fff',pointBorderWidth:2}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{display:false},ticks:{font:{size:11},color:'#aaa'}},y:{beginAtZero:true,ticks:{font:{size:11},color:'#aaa'},grid:{color:'rgba(0,0,0,0.05)'}}}}});
+}
+function updateMetrics(d){
+  document.getElementById('m-sourced').textContent=d.sourced.toLocaleString();
+  document.getElementById('m-calls').textContent=d.calls.toLocaleString();
+  document.getElementById('m-interested').textContent=d.interested.toLocaleString();
+  document.getElementById('m-booked').textContent=d.booked.toLocaleString();
+  const rate=d.calls>0?Math.round((d.interested/d.calls)*100):0;
+  const close=d.interested>0?Math.round((d.booked/d.interested)*100):0;
+  document.getElementById('m-rate').textContent=rate+'% connect rate';
+  document.getElementById('m-close').textContent=close+'% to booking';
+  const s=d.sourced||1;
+  [['sourced',d.sourced],['called',d.calls],['reached',d.reached],['interested',d.interested],['booked',d.booked]].forEach(([id,v])=>{
+    const pct=Math.round((v/s)*100);
+    document.getElementById('bar-'+id).style.width=pct+'%';
+    document.getElementById('cnt-'+id).textContent=v;
+    const pel=document.getElementById('pct-'+id);
+    if(pel)pel.textContent=v>0?pct+'%':'—';
+  });
+}
+function renderTable(leads){
+  const w=document.getElementById('table-wrap');
+  if(!leads||!leads.length){w.innerHTML='<div class="empty-state"><div style="font-size:32px;margin-bottom:8px;">📊</div><div>No leads yet</div></div>';return;}
+  w.innerHTML='<table><thead><tr><th>Business</th><th>Niche</th><th>City</th><th>Phone</th><th>Status</th><th>Called</th></tr></thead><tbody>'+leads.map(l=>'<tr><td style="font-weight:500;">'+l.name+'</td><td>'+l.niche+'</td><td>'+l.city+'</td><td>'+l.phone+'</td><td><span class="tag '+l.status+'">'+l.status.replace('-',' ')+'</span></td><td style="color:#aaa;">'+l.called+'</td></tr>').join('')+'</tbody></table>';
+}
+function filterTable(s){renderTable(s==='all'?allLeads:allLeads.filter(l=>l.status===s));}
+function toggleSystem(){
+  systemLive=!systemLive;
+  const pill=document.getElementById('status-pill');
+  const txt=document.getElementById('status-text');
+  const btn=document.getElementById('go-live-btn');
+  if(systemLive){pill.className='status-pill live';txt.textContent='System live';btn.textContent='Pause system';btn.className='btn';}
+  else{pill.className='status-pill paused';txt.textContent='System paused';btn.textContent='Go live';btn.className='btn primary';}
+}
+function loadSampleData(){
+  const d={sourced:247,calls:183,reached:94,interested:31,booked:12,timeline:{labels:['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],calls:[28,31,26,34,29,22,13],interested:[4,6,3,8,5,3,2]}};
+  updateMetrics({...d,no:57,voicemail:67,maybe:28});
+  initCharts({interested:31,voicemail:67,maybe:28,no:57,timeline:d.timeline});
+  [[62,'18%'],[71,'14%'],[48,'10%'],[38,'13%'],[28,'8%']].forEach(([c,r],i)=>{document.getElementById('n'+i).textContent=c;document.getElementById('r'+i).textContent=r+' interested';});
+  allLeads=[
+    {name:'Miami Beach Dental',niche:'Dental',city:'Miami Beach',phone:'(305) 555-0182',status:'interested',called:'Today 8:14am'},
+    {name:'Coral Gables Med Spa',niche:'Med Spa',city:'Coral Gables',phone:'(305) 555-0291',status:'voicemail',called:'Today 8:22am'},
+    {name:'Sunrise HVAC Pro',niche:'HVAC',city:'Sunrise',phone:'(954) 555-0147',status:'maybe',called:'Today 8:31am'},
+    {name:'Boca Raton Aesthetics',niche:'Aesthetic',city:'Boca Raton',phone:'(561) 555-0389',status:'interested',called:'Today 8:45am'},
+    {name:'Fort Lauderdale Roofing',niche:'Roofing',city:'Fort Lauderdale',phone:'(954) 555-0512',status:'not-interested',called:'Today 9:02am'},
+    {name:'Aventura Laser Spa',niche:'Med Spa',city:'Aventura',phone:'(305) 555-0778',status:'interested',called:'Today 9:24am'},
+  ];
+  renderTable(allLeads);
+}
+initCharts(null);
+</script>
+</body>
+</html>
